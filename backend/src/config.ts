@@ -8,6 +8,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 const port = Number(process.env.PORT ?? 3001);
 
 export const config = {
+  host: process.env.HOST ?? '127.0.0.1',
   port,
   nodeEnv: process.env.NODE_ENV ?? 'development',
   databaseUrl: process.env.DATABASE_URL ?? 'file:./dev.db',
@@ -18,6 +19,15 @@ export const config = {
     process.env.RESUME_STORAGE_DIR ?? './data/resumes'
   ),
   dataDir: path.resolve(__dirname, '..', './data'),
+  frontendDistDir: path.resolve(
+    __dirname,
+    '..',
+    process.env.FRONTEND_DIST_DIR ?? '../frontend/dist'
+  ),
+  basicAuth: {
+    user: process.env.BASIC_AUTH_USER ?? '',
+    pass: process.env.BASIC_AUTH_PASS ?? '',
+  },
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID ?? '',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',

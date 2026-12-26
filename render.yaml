@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: coldmail
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: coldmail-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3001"
+      - key: DATABASE_URL
+        value: file:/data/coldmail.db
+      - key: RESUME_STORAGE_DIR
+        value: /data/resumes
+      - key: FRONTEND_DIST_DIR
+        value: /app/frontend/dist
+      - key: TOKEN_ENCRYPTION_KEY
+        generateValue: true
+      - key: BASIC_AUTH_USER
+        value: admin
+      - key: BASIC_AUTH_PASS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false

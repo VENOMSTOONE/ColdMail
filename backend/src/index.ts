@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
+import { basicAuth } from './middleware/basicAuth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/health.js';
 import { dashboardRouter } from './routes/dashboard.js';
@@ -34,6 +37,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: '5mb' }));
+app.use(basicAuth);
 
 // API routes
 app.use('/api/health', healthRouter);
@@ -53,11 +57,22 @@ app.use('/api/*', (_req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });
 });
 
+// Serve built frontend in single-service deployments
+if (fs.existsSync(config.frontendDistDir)) {
+  app.use(express.static(config.frontendDistDir));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(config.frontendDistDir, 'index.html'));
+  });
+}
+
 app.use(errorHandler);
 
-const server = app.listen(config.port, '127.0.0.1', () => {
-  console.log(`[ColdMail API] Listening on http://127.0.0.1:${config.port}`);
+const server = app.listen(config.port, config.host, () => {
+  console.log(`[ColdMail API] Listening on http://${config.host}:${config.port}`);
   console.log(`[ColdMail API] Environment: ${config.nodeEnv}`);
+  if (config.basicAuth.pass) {
+    console.log('[ColdMail API] Basic auth gate enabled');
+  }
   startGmailSyncWorker();
 });
 
