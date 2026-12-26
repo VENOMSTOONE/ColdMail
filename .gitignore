@@ -1,0 +1,45 @@
+# Environment files
+.env
+backend/.env
+frontend/.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Build output
+dist/
+backend/dist/
+frontend/dist/
+
+# Local SQLite database & journals (keep sensitive data local)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backend/prisma/data/
+backups/
+backend/backups/
+
+# Local resume uploads & contact lists
+data/resumes/
+backend/data/
+india_hr_contacts.csv
+
+# Build info
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

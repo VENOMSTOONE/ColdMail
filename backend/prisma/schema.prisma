@@ -1,0 +1,293 @@
+// ColdMail — Local-first SQLite schema
+// Uses String status/category fields with documented domain values for clean
+// SQLite compatibility and safe future schema evolution (e.g., Gmail sync).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id          String     @id @default(cuid())
+  name        String
+  domain      String?    @unique
+  website     String?
+  industry    String?
+  size        String?
+  location    String?
+  linkedinUrl String?
+  notes       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  contacts    Contact[]
+  outreaches  Outreach[]
+
+  @@index([name])
+  @@index([industry])
+}
+
+model Contact {
+  id            String         @id @default(cuid())
+  firstName     String
+  lastName      String?
+  email         String         @unique
+  title         String?
+  phone         String?
+  linkedinUrl   String?
+  website       String?
+  department    String?
+  industry      String?
+  location      String?
+  source        String?        // e.g. LINKEDIN, REFERRAL, CAREER_PAGE, MANUAL, CSV_IMPORT
+  notes         String?
+  companyId     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  company            Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  outreaches         Outreach[]
+  emailMessages      EmailMessage[]
+  followUps          FollowUp[]
+  outreachActivities OutreachActivity[]
+  matches            ContactMatch[]
+
+  @@index([companyId])
+  @@index([lastName, firstName])
+  @@index([createdAt])
+}
+
+model Outreach {
+  id             String             @id @default(cuid())
+  contactId      String
+  companyId      String?
+  resumeId       String?
+  roleTitle      String?
+  jobUrl         String?
+  // DRAFT | READY_TO_SEND | SENT | FOLLOW_UP_1 | FOLLOW_UP_2 | REPLIED | INTERVIEW | REJECTED | NO_RESPONSE | CLOSED
+  status         String             @default("DRAFT")
+  // LOW | MEDIUM | HIGH
+  priority       String             @default("MEDIUM")
+  // EMAIL | LINKEDIN | REFERRAL | PORTAL
+  channel        String             @default("EMAIL")
+  outreachDate   DateTime?
+  emailSubject   String?
+  emailBody      String?
+  sentAt         DateTime?
+  repliedAt      DateTime?
+  lastActivityAt DateTime           @default(now())
+  notes          String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  contact        Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  company        Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  resume         Resume?            @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  emailMessages  EmailMessage[]
+  followUps      FollowUp[]
+  activities     OutreachActivity[]
+
+  @@index([contactId])
+  @@index([companyId])
+  @@index([resumeId])
+  @@index([status])
+  @@index([lastActivityAt])
+}
+
+model OutreachActivity {
+  id          String   @id @default(cuid())
+  outreachId  String
+  contactId   String
+  // OUTREACH_CREATED | EMAIL_DRAFTED | EMAIL_SENT | STATUS_CHANGED | NOTES_UPDATED | RESUME_CHANGED | DETAILS_UPDATED | EMAIL_RECEIVED
+  type        String
+  // MANUAL | SYSTEM | GMAIL_SYNC
+  source      String   @default("MANUAL")
+  fromStatus  String?
+  toStatus    String?
+  title       String
+  description String?
+  externalRef String?
+  createdAt   DateTime @default(now())
+
+  outreach    Outreach @relation(fields: [outreachId], references: [id], onDelete: Cascade)
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([outreachId, createdAt])
+  @@index([contactId])
+  @@index([type])
+}
+
+model EmailMessage {
+  id             String         @id @default(cuid())
+  outreachId     String?
+  contactId      String
+  templateId     String?
+  // Future Gmail API identifiers
+  gmailMessageId String?        @unique
+  gmailThreadId  String?
+  // OUTBOUND | INBOUND
+  direction      String
+  // DRAFT | SENDING | SCHEDULED | SENT | RECEIVED | BOUNCED | FAILED | AMBIGUOUS
+  status          String         @default("DRAFT")
+  clientRequestId String?        @unique
+  errorMessage    String?
+  fromEmail      String
+  toEmail        String
+  ccEmails       String?
+  bccEmails      String?
+  subject        String
+  bodyText       String
+  bodyHtml       String?
+  snippet        String?
+  sentAt         DateTime?
+  receivedAt     DateTime?
+  isRead         Boolean        @default(true)
+  hasAttachments Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  outreach       Outreach?      @relation(fields: [outreachId], references: [id], onDelete: SetNull)
+  contact        Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  template       EmailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([contactId])
+  @@index([outreachId])
+  @@index([templateId])
+  @@index([gmailThreadId])
+  @@index([direction, status])
+  @@index([sentAt])
+  @@index([receivedAt])
+}
+
+model FollowUp {
+  id               String    @id @default(cuid())
+  contactId        String
+  outreachId       String?
+  sequenceNumber   Int       @default(1)
+  title            String
+  note             String?
+  dueAt            DateTime
+  isManuallyEdited Boolean   @default(false)
+  completedAt      DateTime?
+  // PENDING | COMPLETED | CANCELLED | SNOOZED
+  status           String    @default("PENDING")
+  // EMAIL | LINKEDIN | CALL | APPLICATION_CHECK | OTHER
+  type             String    @default("EMAIL")
+  // LOW | MEDIUM | HIGH
+  priority         String    @default("MEDIUM")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  contact          Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  outreach         Outreach? @relation(fields: [outreachId], references: [id], onDelete: SetNull)
+
+  @@index([contactId])
+  @@index([outreachId])
+  @@index([outreachId, sequenceNumber])
+  @@index([status, dueAt])
+  @@index([dueAt])
+}
+
+model AppSettings {
+  id                 String   @id @default("default")
+  followUpFirstDays  Int      @default(4)
+  followUpSecondDays Int      @default(5)
+  followUpThirdDays  Int      @default(7)
+  timezone           String   @default("Asia/Kolkata")
+  senderFullName     String?
+  senderEmail        String?
+  defaultSignature   String?
+  defaultResumeId    String?
+  updatedAt          DateTime @updatedAt
+}
+
+model EmailTemplate {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  // JOB_INQUIRY | INTERNSHIP | REFERRAL | APPLICATION_FOLLOW_UP | RECRUITER_FOLLOW_UP | THANK_YOU | CUSTOM
+  category      String         @default("JOB_INQUIRY")
+  description   String?
+  subject       String
+  body          String
+  // JSON array string of placeholder names detected in subject/body
+  variables     String?
+  isFavorite    Boolean        @default(false)
+  usageCount    Int            @default(0)
+  isDefault     Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  emailMessages EmailMessage[]
+
+  @@index([category])
+  @@index([isFavorite])
+}
+
+model Resume {
+  id                   String         @id @default(cuid())
+  name                 String
+  fileName             String
+  filePath             String         @unique
+  mimeType             String         @default("application/pdf")
+  sizeBytes            Int?
+  version              String?
+  targetRole           String?
+  isDefault            Boolean        @default(false)
+  notes                String?
+  rawText              String?
+  extractedProfileJson String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  outreaches           Outreach[]
+  matches              ContactMatch[]
+
+  @@index([targetRole])
+  @@index([isDefault])
+}
+
+model ContactMatch {
+  id                String   @id @default(cuid())
+  resumeId          String
+  contactId         String
+  score             Int
+  // STRONG | GOOD | MODERATE | WEAK
+  category          String
+  rank              Int?
+  excluded          Boolean  @default(false)
+  reasonsJson       String
+  matchedSkillsJson String
+  uncertaintiesJson String
+  breakdownJson     String
+  computedAt        DateTime @default(now())
+
+  resume            Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  contact           Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([resumeId, contactId])
+  @@index([resumeId, excluded, score])
+  @@index([contactId])
+}
+
+model GmailSync {
+  id              String    @id @default(cuid())
+  accountEmail    String    @unique
+  // DISCONNECTED | IDLE | SYNCING | ERROR
+  syncStatus      String    @default("DISCONNECTED")
+  historyId       String?
+  lastSyncAt      DateTime?
+  lastAttemptAt   DateTime?
+  nextSyncAt      DateTime?
+  watchExpiration DateTime?
+  messagesSynced  Int       @default(0)
+  lastError       String?
+  isEnabled       Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([syncStatus])
+}
